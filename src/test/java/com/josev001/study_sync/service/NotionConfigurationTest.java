@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 
 class NotionConfigurationTest {
     @ParameterizedTest
-    @CsvSource({"test-key,,false", ",source-id,false", "test-key,source-id,true"})
+    @CsvSource({"test-key,,false", ",source-id,false", "${NOTION_API_KEY},source-id,false", "test-key,source-id,true"})
     void dashboardAndSyncAgreeOnRequiredNotionConfiguration(String key, String source, boolean configured) {
         IntegrationSettingsService settings = settings(key, source);
         NotionService notion = new NotionService(mock(NotionClient.class), settings);

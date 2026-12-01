@@ -51,17 +51,11 @@ public class IntegrationSettingsService {
     }
 
     public String getClockifyApiKey() {
-        return appSettingRepository.findById(CLOCKIFY_API_KEY)
-                .map(AppSetting::getValue)
-                .filter(this::hasText)
-                .orElse(clockifyProperties.getApiKey());
+        return getSettingValue(CLOCKIFY_API_KEY, clockifyProperties.getApiKey());
     }
 
     public String getNotionApiKey() {
-        return appSettingRepository.findById(NOTION_API_KEY)
-                .map(AppSetting::getValue)
-                .filter(this::hasText)
-                .orElse(notionProperties.getApiKey());
+        return getSettingValue(NOTION_API_KEY, notionProperties.getApiKey());
     }
 
     public String getNotionDataSourceId() {
@@ -171,8 +165,9 @@ public class IntegrationSettingsService {
     private String getSettingValue(String key, String fallback) {
         return appSettingRepository.findById(key)
                 .map(AppSetting::getValue)
+                .map(String::trim)
                 .filter(this::hasText)
-                .orElse(fallback);
+                .orElseGet(() -> sanitizeFallback(fallback));
     }
 
     private boolean getBooleanSetting(String key, boolean fallback) {
@@ -198,7 +193,18 @@ public class IntegrationSettingsService {
                 );
     }
 
+    private String sanitizeFallback(String value) {
+        if (!hasText(value)) {
+            return "";
+        }
+        return value.trim();
+    }
+
     private boolean hasText(String value) {
-        return value != null && !value.isBlank();
+        if (value == null) {
+            return false;
+        }
+        String trimmed = value.trim();
+        return !trimmed.isBlank() && !(trimmed.startsWith("${") && trimmed.endsWith("}"));
     }
 }

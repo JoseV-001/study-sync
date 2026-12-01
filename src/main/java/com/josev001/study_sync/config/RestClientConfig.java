@@ -21,10 +21,6 @@ public class RestClientConfig {
         return RestClient.builder()
                 .baseUrl(properties.getBaseUrl())
                 .defaultHeader(
-                        "Authorization",
-                        "Bearer " + properties.getApiKey()
-                )
-                .defaultHeader(
                         "Notion-Version",
                         "2026-03-11"
                 )

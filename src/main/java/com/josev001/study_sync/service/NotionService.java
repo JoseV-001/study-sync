@@ -3,6 +3,8 @@ package com.josev001.study_sync.service;
 import com.josev001.study_sync.client.NotionClient;
 import com.josev001.study_sync.dto.NotionPageDto;
 import com.josev001.study_sync.dto.NotionQueryResponseDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -13,6 +15,9 @@ import java.time.temporal.TemporalAdjusters;
 
 @Service
 public class NotionService {
+
+    private static final Logger logger = LoggerFactory.getLogger(NotionService.class);
+    private static final ZoneId APP_ZONE = ZoneId.of("America/Sao_Paulo");
 
     private final NotionClient notionClient;
     private final IntegrationSettingsService settingsService;
@@ -27,7 +32,7 @@ public class NotionService {
     }
 
     public String updateCurrentWeekStudyTime(Duration totalStudyTime) {
-        LocalDate startOfWeek = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
+        LocalDate startOfWeek = LocalDate.now(APP_ZONE)
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         return updateWeekStudyTime(startOfWeek, totalStudyTime);
     }
@@ -40,7 +45,11 @@ public class NotionService {
         if (response == null
                 || response.results() == null
                 || response.results().isEmpty()) {
-
+            logger.warn(
+                    "Nenhum planejamento encontrado no Notion para {} = {}",
+                    settingsService.getNotionDateProperty(),
+                    startOfWeek
+            );
             throw new IllegalStateException(
                     "Nenhum planejamento encontrado para a semana: "
                             + startOfWeek
@@ -52,6 +61,12 @@ public class NotionService {
         String formattedTime = formatStudyTime(totalStudyTime);
 
         notionClient.updateStudyHours(
+                currentWeek.id(),
+                formattedTime
+        );
+        logger.info(
+                "Notion atualizado com sucesso: semana={}, pageId={}, horas={}",
+                startOfWeek,
                 currentWeek.id(),
                 formattedTime
         );

@@ -2,10 +2,14 @@ package com.josev001.study_sync.client;
 
 import com.josev001.study_sync.dto.NotionQueryResponseDto;
 import com.josev001.study_sync.service.IntegrationSettingsService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,6 +17,8 @@ import java.util.Map;
 
 @Component
 public class NotionClient {
+
+    private static final Logger logger = LoggerFactory.getLogger(NotionClient.class);
 
     private final RestClient restClient;
     private final IntegrationSettingsService settingsService;
@@ -27,42 +33,79 @@ public class NotionClient {
 
     // Busca os registros existentes no Planejamento Semanal.
     public String queryWeeklyPlanning() {
-        return restClient.post()
-                .uri("/data_sources/" + getDataSourceId() + "/query")
-                .header("Authorization", "Bearer " + getApiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of())
-                .retrieve()
-                .body(String.class);
+        String dataSourceId = getDataSourceId();
+        try {
+            return restClient.post()
+                    .uri("/data_sources/" + dataSourceId + "/query")
+                    .header("Authorization", "Bearer " + getApiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of())
+                    .retrieve()
+                    .body(String.class);
+        } catch (RestClientResponseException exception) {
+            logger.error(
+                    "Erro HTTP {} ao consultar data source {} no Notion: {}",
+                    exception.getStatusCode().value(),
+                    dataSourceId,
+                    exception.getResponseBodyAsString()
+            );
+            throw exception;
+        } catch (RestClientException exception) {
+            logger.error(
+                    "Falha de comunicacao ao consultar data source {} no Notion: {}",
+                    dataSourceId,
+                    exception.getMessage()
+            );
+            throw exception;
+        }
     }
 
     // Busca no Planejamento Semanal o registro correspondente à data informada.
     public NotionQueryResponseDto queryWeeklyPlanning(LocalDate startOfWeek) {
-
+        String dataSourceId = getDataSourceId();
+        String dateProperty = settingsService.getNotionDateProperty();
         Map<String, Object> body = Map.of(
                 "filter", Map.of(
-                        "property", settingsService.getNotionDateProperty(),
+                        "property", dateProperty,
                         "date", Map.of(
                                 "equals", startOfWeek.toString()
                         )
                 )
         );
 
-        return restClient.post()
-                .uri("/data_sources/" + getDataSourceId() + "/query")
-                .header("Authorization", "Bearer " + getApiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(NotionQueryResponseDto.class);
+        try {
+            return restClient.post()
+                    .uri("/data_sources/" + dataSourceId + "/query")
+                    .header("Authorization", "Bearer " + getApiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(NotionQueryResponseDto.class);
+        } catch (RestClientResponseException exception) {
+            logger.error(
+                    "Erro HTTP {} ao buscar semana {} (propriedade '{}') no Notion: {}",
+                    exception.getStatusCode().value(),
+                    startOfWeek,
+                    dateProperty,
+                    exception.getResponseBodyAsString()
+            );
+            throw exception;
+        } catch (RestClientException exception) {
+            logger.error(
+                    "Falha de comunicacao ao buscar semana {} no Notion: {}",
+                    startOfWeek,
+                    exception.getMessage()
+            );
+            throw exception;
+        }
     }
 
     // Atualiza o campo de horas estudadas de uma página semanal no Notion.
     public void updateStudyHours(String pageId, String studyTime) {
-
+        String hoursProperty = settingsService.getNotionHoursProperty();
         Map<String, Object> body = Map.of(
                 "properties", Map.of(
-                        settingsService.getNotionHoursProperty(),
+                        hoursProperty,
                         Map.of(
                                 "rich_text", List.of(
                                         Map.of(
@@ -76,13 +119,32 @@ public class NotionClient {
                 )
         );
 
-        restClient.patch()
-                .uri("/pages/" + pageId)
-                .header("Authorization", "Bearer " + getApiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .toBodilessEntity();
+        try {
+            restClient.patch()
+                    .uri("/pages/" + pageId)
+                    .header("Authorization", "Bearer " + getApiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException exception) {
+            logger.error(
+                    "Erro HTTP {} ao atualizar pagina {} ('{}' = {}) no Notion: {}",
+                    exception.getStatusCode().value(),
+                    pageId,
+                    hoursProperty,
+                    studyTime,
+                    exception.getResponseBodyAsString()
+            );
+            throw exception;
+        } catch (RestClientException exception) {
+            logger.error(
+                    "Falha de comunicacao ao atualizar pagina {} no Notion: {}",
+                    pageId,
+                    exception.getMessage()
+            );
+            throw exception;
+        }
     }
 
     private String getApiKey() {
@@ -100,5 +162,4 @@ public class NotionClient {
         }
         return dataSourceId;
     }
-
 }

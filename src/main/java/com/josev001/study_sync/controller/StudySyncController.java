@@ -64,12 +64,15 @@ import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
 import java.time.DayOfWeek;
+import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 @RestController
 @RequestMapping("/sync")
 public class StudySyncController {
+
+    private static final ZoneId APP_ZONE = ZoneId.of("America/Sao_Paulo");
 
     private final StudySyncService studySyncService;
     private final IntegrationSettingsService settingsService;
@@ -205,7 +208,7 @@ public class StudySyncController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate to
     ) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(APP_ZONE);
         LocalDate startDate = from != null
                 ? from
                 : today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(12);
@@ -426,7 +429,7 @@ public class StudySyncController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate to
     ) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(APP_ZONE);
         return studyAnalyticsService.getAnalytics(
                 from != null ? from : today.minusDays(29),
                 to != null ? to : today
@@ -436,7 +439,7 @@ public class StudySyncController {
     @GetMapping(value = "/backup", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StudyBackupDto> downloadBackup() {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-backup-" + LocalDate.now() + ".json")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-backup-" + LocalDate.now(APP_ZONE) + ".json")
                 .body(backupService.createBackup());
     }
 
@@ -477,7 +480,7 @@ public class StudySyncController {
     @GetMapping(value = "/export/study-entries.csv", produces = "text/csv")
     public ResponseEntity<String> exportStudyEntries() {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-estudos-" + LocalDate.now() + ".csv")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-estudos-" + LocalDate.now(APP_ZONE) + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .body(backupService.exportEntriesAsCsv());
     }

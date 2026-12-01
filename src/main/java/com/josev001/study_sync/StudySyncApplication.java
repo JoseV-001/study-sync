@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.context.event.EventListener;
 
 import java.net.URI;
+import java.util.TimeZone;
 
 
 // Classe principal da aplicação Spring Boot que inicializa o contexto da aplicação
@@ -21,6 +22,7 @@ public class StudySyncApplication {
     private boolean openBrowser;
 
     public static void main(String[] args) {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"));
         String[] preparedArgs = DesktopLauncher.prepareDesktopArgs(args);
         if (preparedArgs == null || DesktopLauncher.reuseRunningApplication(preparedArgs)) return;
         SpringApplication.run(StudySyncApplication.class, preparedArgs);

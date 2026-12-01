@@ -24,17 +24,20 @@ public class StudySyncScheduler {
     private final IntegrationSettingsService settingsService;
     private final boolean syncOnStartup;
     private final boolean scheduleEnabled;
+    private final ZoneId scheduleZone;
 
     public StudySyncScheduler(
             StudySyncService studySyncService,
             IntegrationSettingsService settingsService,
             @Value("${study-sync.sync-on-startup:true}") boolean syncOnStartup,
-            @Value("${study-sync.schedule.enabled:true}") boolean scheduleEnabled
+            @Value("${study-sync.schedule.enabled:true}") boolean scheduleEnabled,
+            @Value("${study-sync.schedule.zone:America/Sao_Paulo}") String scheduleZone
     ) {
         this.studySyncService = studySyncService;
         this.settingsService = settingsService;
         this.syncOnStartup = syncOnStartup;
         this.scheduleEnabled = scheduleEnabled;
+        this.scheduleZone = ZoneId.of(scheduleZone);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -53,8 +56,7 @@ public class StudySyncScheduler {
         if (!scheduleEnabled) {
             return;
         }
-        ZoneId zone = ZoneId.of("America/Sao_Paulo");
-        LocalDateTime now = LocalDateTime.now(zone).withSecond(0).withNano(0);
+        LocalDateTime now = LocalDateTime.now(scheduleZone).withSecond(0).withNano(0);
         if (!settingsService.shouldRunAutomaticSync(now.getDayOfWeek(), now.toLocalTime())) {
             return;
         }
@@ -70,7 +72,7 @@ public class StudySyncScheduler {
 
     private boolean syncPreviousWeek(String trigger) {
         if (!settingsService.getSettings().clockifyConfigured()) {
-            logger.info("Sincronizacao {} ignorada: Clockify ainda nao foi configurado.", trigger);
+            logger.info("Sincronizacao ({}, fuso {}) ignorada: Clockify ainda nao foi configurado.", trigger, scheduleZone);
             return false;
         }
 
@@ -78,15 +80,21 @@ public class StudySyncScheduler {
             SyncResultDto result = studySyncService.syncPreviousWeek(trigger);
 
             logger.info(
-                    "Horas sincronizadas {} com o Notion para a semana "
-                            + result.weekStartDate() + " a " + result.weekEndDate()
-                            + ": " + result.syncedTime(),
-                    trigger
+                    "Sincronizacao ({}, fuso {}) concluida para {} a {}: tempo={}, notionAtualizado={}",
+                    trigger,
+                    scheduleZone,
+                    result.weekStartDate(),
+                    result.weekEndDate(),
+                    result.syncedTime(),
+                    result.notionUpdated()
             );
             return true;
         } catch (Exception e) {
             logger.error(
-                    "Erro ao sincronizar horas estudadas com o Notion",
+                    "Erro na sincronizacao ({}, fuso {}) com Clockify/Notion: {}",
+                    trigger,
+                    scheduleZone,
+                    e.getMessage(),
                     e
             );
             return false;
