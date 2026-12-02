@@ -42,8 +42,7 @@ public class IntegrationSettingsService {
             AppSettingRepository appSettingRepository,
             ClockifyProperties clockifyProperties,
             NotionProperties notionProperties,
-            @Value("${study-sync.personal-notion.enabled:false}") boolean personalNotionEnabled
-    ) {
+            @Value("${study-sync.personal-notion.enabled:false}") boolean personalNotionEnabled) {
         this.appSettingRepository = appSettingRepository;
         this.clockifyProperties = clockifyProperties;
         this.notionProperties = notionProperties;
@@ -84,8 +83,7 @@ public class IntegrationSettingsService {
                         && hasText(getClockifyUserId())
                         && hasText(getClockifyWorkspaceId()),
                 isNotionConfigured(),
-                personalNotionEnabled || isNotionConfigured()
-        );
+                personalNotionEnabled || isNotionConfigured());
     }
 
     public boolean isNotionConfigured() {
@@ -98,8 +96,7 @@ public class IntegrationSettingsService {
                 getBooleanSetting(AUTO_SYNC_ON_STARTUP, true),
                 getSettingValue(AUTO_SYNC_DAY, DayOfWeek.MONDAY.name()),
                 getSettingValue(AUTO_SYNC_TIME, "20:00"),
-                "America/Sao_Paulo"
-        );
+                "America/Sao_Paulo");
     }
 
     @Transactional
@@ -189,8 +186,7 @@ public class IntegrationSettingsService {
         appSettingRepository.findById(key)
                 .ifPresentOrElse(
                         setting -> setting.update(value.trim(), Instant.now()),
-                        () -> appSettingRepository.save(new AppSetting(key, value.trim(), Instant.now()))
-                );
+                        () -> appSettingRepository.save(new AppSetting(key, value.trim(), Instant.now())));
     }
 
     private String sanitizeFallback(String value) {

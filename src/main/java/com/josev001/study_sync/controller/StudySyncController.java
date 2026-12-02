@@ -103,8 +103,7 @@ public class StudySyncController {
             BookService bookService,
             BackupSettingsService backupSettingsService,
             LocalAssistantService localAssistantService,
-            StudyReportService studyReportService
-    ) {
+            StudyReportService studyReportService) {
         this.studySyncService = studySyncService;
         this.settingsService = settingsService;
         this.studyAnalyticsService = studyAnalyticsService;
@@ -129,19 +128,18 @@ public class StudySyncController {
     @GetMapping("/reports")
     public StudyReportDto getReport(
             @RequestParam(defaultValue = "weekly") String period,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
-    ) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return studyReportService.getReport(period, date);
     }
 
     @GetMapping(value = "/reports.csv", produces = "text/csv")
     public ResponseEntity<String> downloadReportCsv(
             @RequestParam(defaultValue = "weekly") String period,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
-    ) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         StudyReportDto report = studyReportService.getReport(period, date);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-relatorio-" + period + "-" + report.from() + ".csv")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=study-sync-relatorio-" + period + "-" + report.from() + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .body(studyReportService.toCsv(report));
     }
@@ -166,8 +164,7 @@ public class StudySyncController {
                     }
                     SpringApplication.exit(applicationContext, () -> 0);
                 },
-                "study-sync-shutdown"
-        );
+                "study-sync-shutdown");
         shutdownThread.setDaemon(true);
         shutdownThread.start();
         return ResponseEntity.accepted().build();
@@ -187,10 +184,7 @@ public class StudySyncController {
 
     @PostMapping("/week")
     public ResponseEntity<?> syncWeek(
-            @RequestParam
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate startDate
-    ) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
         return syncWeekResponse(() -> studySyncService.syncWeek(startDate));
     }
 
@@ -201,13 +195,8 @@ public class StudySyncController {
 
     @GetMapping("/weeks")
     public List<WeeklyStudyDto> getWeeklyStudyHistory(
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate from,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to
-    ) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         LocalDate today = LocalDate.now(APP_ZONE);
         LocalDate startDate = from != null
                 ? from
@@ -261,14 +250,13 @@ public class StudySyncController {
 
     @PutMapping("/settings/automatic-sync")
     public ResponseEntity<?> saveAutomaticSyncSettings(
-            @Valid @RequestBody AutomaticSyncSettingsRequest request
-    ) {
+            @Valid @RequestBody AutomaticSyncSettingsRequest request) {
         try {
             return ResponseEntity.ok(settingsService.saveAutomaticSyncSettings(request));
         } catch (RuntimeException exception) {
             return ResponseEntity.badRequest().body(new ApiErrorDto(
-                    hasText(exception.getMessage()) ? exception.getMessage() : "Nao foi possivel salvar o agendamento."
-            ));
+                    hasText(exception.getMessage()) ? exception.getMessage()
+                            : "Nao foi possivel salvar o agendamento."));
         }
     }
 
@@ -281,8 +269,7 @@ public class StudySyncController {
         int port = environment.getProperty(
                 "local.server.port",
                 Integer.class,
-                environment.getProperty("server.port", Integer.class, 3001)
-        );
+                environment.getProperty("server.port", Integer.class, 3001));
         String dataDirectory = environment.getProperty("study-sync.data-dir", "nao identificado");
         String mode = Boolean.getBoolean("study-sync.desktop") ? "Executavel Windows" : "Codigo-fonte";
         return new DiagnosticsDto(
@@ -294,14 +281,12 @@ public class StudySyncController {
                 System.getProperty("user.dir", "nao identificado"),
                 mode,
                 settingsService.getSettings().clockifyConfigured(),
-                settingsService.isNotionConfigured()
-        );
+                settingsService.isNotionConfigured());
     }
 
     @PutMapping("/settings")
     public ResponseEntity<?> saveSettings(
-            @RequestBody IntegrationSettingsRequest request
-    ) {
+            @RequestBody IntegrationSettingsRequest request) {
         try {
             if (hasText(request.clockifyApiKey())) {
                 saveClockifyConnection(request.clockifyApiKey());
@@ -309,7 +294,8 @@ public class StudySyncController {
             return ResponseEntity.ok(settingsService.saveSettings(request));
         } catch (RuntimeException exception) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body(new ApiErrorDto("Nao foi possivel salvar as integracoes. Confira os dados e tente novamente."));
+                    .body(new ApiErrorDto(
+                            "Nao foi possivel salvar as integracoes. Confira os dados e tente novamente."));
         }
     }
 
@@ -397,13 +383,8 @@ public class StudySyncController {
 
     @PostMapping("/import")
     public ResponseEntity<?> importStudyEntries(
-            @RequestParam
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate from,
-            @RequestParam
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to
-    ) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         try {
             return ResponseEntity.ok(studySyncService.importStudyEntries(from, to));
         } catch (IllegalStateException exception) {
@@ -422,24 +403,19 @@ public class StudySyncController {
 
     @GetMapping("/analytics")
     public StudyAnalyticsDto getAnalytics(
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate from,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate to
-    ) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         LocalDate today = LocalDate.now(APP_ZONE);
         return studyAnalyticsService.getAnalytics(
                 from != null ? from : today.minusDays(29),
-                to != null ? to : today
-        );
+                to != null ? to : today);
     }
 
     @GetMapping(value = "/backup", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StudyBackupDto> downloadBackup() {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-backup-" + LocalDate.now(APP_ZONE) + ".json")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=study-sync-backup-" + LocalDate.now(APP_ZONE) + ".json")
                 .body(backupService.createBackup());
     }
 
@@ -480,7 +456,8 @@ public class StudySyncController {
     @GetMapping(value = "/export/study-entries.csv", produces = "text/csv")
     public ResponseEntity<String> exportStudyEntries() {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=study-sync-estudos-" + LocalDate.now(APP_ZONE) + ".csv")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=study-sync-estudos-" + LocalDate.now(APP_ZONE) + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .body(backupService.exportEntriesAsCsv());
     }

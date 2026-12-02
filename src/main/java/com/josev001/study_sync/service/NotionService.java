@@ -16,74 +16,68 @@ import java.time.temporal.TemporalAdjusters;
 @Service
 public class NotionService {
 
-    private static final Logger logger = LoggerFactory.getLogger(NotionService.class);
-    private static final ZoneId APP_ZONE = ZoneId.of("America/Sao_Paulo");
+        private static final Logger logger = LoggerFactory.getLogger(NotionService.class);
+        private static final ZoneId APP_ZONE = ZoneId.of("America/Sao_Paulo");
 
-    private final NotionClient notionClient;
-    private final IntegrationSettingsService settingsService;
+        private final NotionClient notionClient;
+        private final IntegrationSettingsService settingsService;
 
-    public NotionService(NotionClient notionClient, IntegrationSettingsService settingsService) {
-        this.notionClient = notionClient;
-        this.settingsService = settingsService;
-    }
-
-    public boolean isConfigured() {
-        return settingsService.isNotionConfigured();
-    }
-
-    public String updateCurrentWeekStudyTime(Duration totalStudyTime) {
-        LocalDate startOfWeek = LocalDate.now(APP_ZONE)
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        return updateWeekStudyTime(startOfWeek, totalStudyTime);
-    }
-
-    public String updateWeekStudyTime(LocalDate startOfWeek, Duration totalStudyTime) {
-
-        NotionQueryResponseDto response =
-                notionClient.queryWeeklyPlanning(startOfWeek);
-
-        if (response == null
-                || response.results() == null
-                || response.results().isEmpty()) {
-            logger.warn(
-                    "Nenhum planejamento encontrado no Notion para {} = {}",
-                    settingsService.getNotionDateProperty(),
-                    startOfWeek
-            );
-            throw new IllegalStateException(
-                    "Nenhum planejamento encontrado para a semana: "
-                            + startOfWeek
-            );
+        public NotionService(NotionClient notionClient, IntegrationSettingsService settingsService) {
+                this.notionClient = notionClient;
+                this.settingsService = settingsService;
         }
 
-        NotionPageDto currentWeek = response.results().get(0);
+        public boolean isConfigured() {
+                return settingsService.isNotionConfigured();
+        }
 
-        String formattedTime = formatStudyTime(totalStudyTime);
+        public String updateCurrentWeekStudyTime(Duration totalStudyTime) {
+                LocalDate startOfWeek = LocalDate.now(APP_ZONE)
+                                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                return updateWeekStudyTime(startOfWeek, totalStudyTime);
+        }
 
-        notionClient.updateStudyHours(
-                currentWeek.id(),
-                formattedTime
-        );
-        logger.info(
-                "Notion atualizado com sucesso: semana={}, pageId={}, horas={}",
-                startOfWeek,
-                currentWeek.id(),
-                formattedTime
-        );
+        public String updateWeekStudyTime(LocalDate startOfWeek, Duration totalStudyTime) {
 
-        return formattedTime;
-    }
+                NotionQueryResponseDto response = notionClient.queryWeeklyPlanning(startOfWeek);
 
-    // Converte a duração para o padrão usado no Notion: 12:35H.
-    public String formatStudyTime(Duration duration) {
+                if (response == null
+                                || response.results() == null
+                                || response.results().isEmpty()) {
+                        logger.warn(
+                                        "Nenhum planejamento encontrado no Notion para {} = {}",
+                                        settingsService.getNotionDateProperty(),
+                                        startOfWeek);
+                        throw new IllegalStateException(
+                                        "Nenhum planejamento encontrado para a semana: "
+                                                        + startOfWeek);
+                }
 
-        long hours = duration.toHours();
-        long minutes = duration.toMinutesPart();
+                NotionPageDto currentWeek = response.results().get(0);
 
-        return String.format(
-                "%d:%02dH",
-                hours,
-                minutes
-        );
-    }
+                String formattedTime = formatStudyTime(totalStudyTime);
+
+                notionClient.updateStudyHours(
+                                currentWeek.id(),
+                                formattedTime);
+                logger.info(
+                                "Notion atualizado com sucesso: semana={}, pageId={}, horas={}",
+                                startOfWeek,
+                                currentWeek.id(),
+                                formattedTime);
+
+                return formattedTime;
+        }
+
+        // Converte a duração para o padrão usado no Notion: 12:35H.
+        public String formatStudyTime(Duration duration) {
+
+                long hours = duration.toHours();
+                long minutes = duration.toMinutesPart();
+
+                return String.format(
+                                "%d:%02dH",
+                                hours,
+                                minutes);
+        }
 }
