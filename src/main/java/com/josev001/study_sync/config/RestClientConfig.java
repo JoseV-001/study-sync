@@ -25,4 +25,12 @@ public class RestClientConfig {
                                                 "2026-03-11")
                                 .build();
         }
+
+        // Cliente HTTP configurado para chamadas sob demanda à API do Gemini.
+        @Bean
+        public RestClient geminiRestClient(GeminiProperties properties) {
+                return RestClient.builder()
+                                .baseUrl(properties.getBaseUrl())
+                                .build();
+        }
 }

@@ -25,6 +25,8 @@ services:
       NOTION_API_KEY: "${NOTION_API_KEY:-}"
       NOTION_DATA_SOURCE_ID: "${NOTION_DATA_SOURCE_ID:-}"
       STUDY_SYNC_PERSONAL_NOTION_ENABLED: "${STUDY_SYNC_PERSONAL_NOTION_ENABLED:-false}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.5-flash}"
     volumes:
       - ./data:/data
     networks:

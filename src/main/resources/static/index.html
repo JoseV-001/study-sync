@@ -36,6 +36,7 @@
             </div>
             <div class="topbar-actions">
                 <span id="last-refresh" class="last-refresh">Atualizando...</span>
+                <button id="coach-toggle-button" class="button button-primary button-compact coach-trigger-button" type="button" aria-controls="coach-drawer" aria-expanded="false"><span class="icon icon-assistant" aria-hidden="true"></span><span>Copiloto IA</span></button>
                 <a class="icon-button" href="https://github.com/JoseV-001" target="_blank" rel="noopener noreferrer" title="Abrir GitHub" aria-label="Abrir GitHub de Jose Victor"><span class="icon icon-github" aria-hidden="true"></span></a>
                 <button id="refresh-button" class="icon-button" type="button" title="Atualizar dados" aria-label="Atualizar dados"><span class="icon icon-refresh" aria-hidden="true"></span></button>
                 <button id="shutdown-button" class="icon-button icon-button-danger" type="button" title="Desligar Study Sync" aria-label="Desligar Study Sync"><span class="icon icon-power" aria-hidden="true"></span></button>
@@ -85,7 +86,7 @@
                 </section>
                 <div class="stats-grid analytics-stats" aria-label="Resumo do periodo analisado">
                     <article class="stat-card stat-card-accent"><span class="stat-label">Total estudado</span><strong id="analytics-total" class="stat-value">--</strong><span id="analytics-range" class="stat-detail">--</span></article>
-                    <article class="stat-card"><span class="stat-label">Media por dia</span><strong id="analytics-average" class="stat-value">--</strong><span class="stat-detail">Inclui dias sem estudo</span></article>
+                    <article class="stat-card"><span class="stat-label">Media por dia</span><strong id="analytics-average" class="stat-value">--</strong><span id="analytics-range-detail" class="stat-detail">Inclui dias sem estudo</span></article>
                     <article class="stat-card"><span class="stat-label">Dias ativos</span><strong id="analytics-active-days" class="stat-value">--</strong><span class="stat-detail">Com pelo menos um registro</span></article>
                     <article class="stat-card"><span class="stat-label">Materia ou topico principal</span><strong id="analytics-top-subject" class="stat-value stat-value-text">--</strong><span id="analytics-top-subject-detail" class="stat-detail">--</span></article>
                 </div>
@@ -127,7 +128,7 @@
                 </section>
                 <div class="stats-grid compact-stats" aria-label="Resumo das sincronizacoes">
                     <article class="stat-card"><span class="stat-label">Horas no periodo</span><strong id="period-hours" class="stat-value">--</strong><span id="period-range" class="stat-detail">Ultimas 12 semanas</span></article>
-                    <article class="stat-card"><span class="stat-label">Media semanal</span><strong id="average-hours" class="stat-value">--</strong><span class="stat-detail">Com base nos registros</span></article>
+                    <article class="stat-card"><span class="stat-label">Media semanal</span><strong id="average-hours" class="stat-value">--</strong><span id="average-range" class="stat-detail">Com base nos registros</span></article>
                     <article class="stat-card"><span class="stat-label">Semanas registradas</span><strong id="weeks-count" class="stat-value">--</strong><span class="stat-detail">No banco de dados</span></article>
                     <article class="stat-card"><span class="stat-label">Ultima execucao</span><strong id="last-status" class="stat-value">--</strong><span id="last-status-detail" class="stat-detail">Nenhum historico</span></article>
                 </div>
@@ -288,6 +289,40 @@
         </div>
     </section>
 </div>
+<div id="coach-backdrop" class="coach-backdrop" hidden></div>
+<aside id="coach-drawer" class="coach-drawer" role="dialog" aria-modal="false" aria-labelledby="coach-title" hidden>
+    <div class="coach-header">
+        <div>
+            <p class="section-kicker">COPILOTO DE ESTUDOS</p>
+            <h2 id="coach-title">Copiloto de Estudos</h2>
+            <span id="coach-model-badge" class="coach-badge">Gemini · 100% sob demanda</span>
+        </div>
+        <div class="coach-header-actions">
+            <button id="coach-clear-button" class="button button-secondary button-compact" type="button">Limpar</button>
+            <button id="coach-close-button" class="icon-button icon-button-small" type="button" title="Fechar copiloto" aria-label="Fechar copiloto">×</button>
+        </div>
+    </div>
+    <div id="coach-suggestions" class="coach-suggestions" aria-label="Sugestoes rapidas">
+        <button class="coach-chip" type="button" data-coach-prompt="Como estou na meta desta semana?">Como estou na meta desta semana?</button>
+        <button class="coach-chip" type="button" data-coach-prompt="Monte um plano para bater a meta nos dias restantes">Monte um plano para bater a meta nos dias restantes</button>
+        <button class="coach-chip" type="button" data-coach-prompt="Quais matérias estou deixando de lado?">Quais matérias estou deixando de lado?</button>
+        <button class="coach-chip" type="button" data-coach-prompt="Me faça 3 perguntas de revisão sobre o que estudei">Me faça 3 perguntas de revisão sobre o que estudei</button>
+    </div>
+    <div id="coach-messages" class="coach-messages" aria-live="polite" aria-label="Conversa com o Copiloto de Estudos">
+        <div class="coach-message coach-message-bot">
+            <div class="coach-message-body">Analiso em tempo real seu snapshot de metas, distribuicao por materia/projeto/tag e historico das ultimas semanas. Escolha um atalho acima ou envie sua pergunta.</div>
+        </div>
+    </div>
+    <form id="coach-form" class="coach-form">
+        <label class="sr-only" for="coach-input">Mensagem para o Copiloto de Estudos</label>
+        <textarea id="coach-input" rows="2" maxlength="2000" required placeholder="Pergunte sobre metas, materias negligenciadas, plano semanal ou revisao..."></textarea>
+        <button id="coach-send-button" class="button button-primary" type="submit">Enviar</button>
+    </form>
+    <footer class="coach-footer">
+        <span id="coach-status" class="coach-status" aria-live="polite">Pronto · sob demanda</span>
+        <span id="coach-token-summary" class="coach-token-summary" title="Total de tokens usados na API Gemini">Tokens: 0</span>
+    </footer>
+</aside>
 <script src="/app.js" defer></script>
 </body>
 </html>

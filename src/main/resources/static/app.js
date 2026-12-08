@@ -1,4 +1,5 @@
 const state = { weeks: [], history: [], books: [], analytics: null, knownSubjects: [], personalNotionEnabled: false, setupWasOpened: false };
+const coachState = { open: false, busy: false, statusLoaded: false, history: [], sessionTokens: 0, lastTokens: 0, model: '' };
 
 const elements = {
     analyticsActiveDays: document.querySelector('#analytics-active-days'),
@@ -23,6 +24,19 @@ const elements = {
     assistantMessages: document.querySelector('#assistant-messages'),
     assistantStatus: document.querySelector('#assistant-status'),
     assistantClear: document.querySelector('#assistant-clear'),
+    coachBackdrop: document.querySelector('#coach-backdrop'),
+    coachClearButton: document.querySelector('#coach-clear-button'),
+    coachCloseButton: document.querySelector('#coach-close-button'),
+    coachDrawer: document.querySelector('#coach-drawer'),
+    coachForm: document.querySelector('#coach-form'),
+    coachInput: document.querySelector('#coach-input'),
+    coachMessages: document.querySelector('#coach-messages'),
+    coachModelBadge: document.querySelector('#coach-model-badge'),
+    coachSendButton: document.querySelector('#coach-send-button'),
+    coachStatus: document.querySelector('#coach-status'),
+    coachSuggestions: document.querySelector('#coach-suggestions'),
+    coachToggleButton: document.querySelector('#coach-toggle-button'),
+    coachTokenSummary: document.querySelector('#coach-token-summary'),
     reportPeriod: document.querySelector('#report-period'),
     reportDate: document.querySelector('#report-date'),
     reportApplyButton: document.querySelector('#report-apply-button'),
@@ -1258,6 +1272,171 @@ async function askAssistant(question) {
     }
 }
 
+function escapeHtml(text) {
+    return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatInlineCoachMarkdown(line) {
+    return escapeHtml(line)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderCoachFormattedBody(container, rawText) {
+    const blocks = String(rawText || '').trim().split(/\n{2,}/);
+    blocks.forEach((block) => {
+        const lines = block.split('\n').map((line) => line.trimEnd()).filter((line) => line.trim().length > 0);
+        if (!lines.length) return;
+        const isList = lines.every((line) => /^([-*•]|\d+\.)\s+/.test(line.trim()));
+        if (isList) {
+            const list = document.createElement('ul');
+            lines.forEach((line) => {
+                const li = document.createElement('li');
+                li.innerHTML = formatInlineCoachMarkdown(line.trim().replace(/^([-*•]|\d+\.)\s+/, ''));
+                list.appendChild(li);
+            });
+            container.appendChild(list);
+            return;
+        }
+        const paragraph = document.createElement('p');
+        paragraph.innerHTML = lines.map((line) => formatInlineCoachMarkdown(line)).join('<br>');
+        container.appendChild(paragraph);
+    });
+}
+
+function appendCoachMessage(text, role, meta = null, isError = false) {
+    const bubble = document.createElement('div');
+    bubble.className = `coach-message coach-message-${role}${isError ? ' coach-message-error' : ''}`;
+    const body = document.createElement('div');
+    body.className = 'coach-message-body';
+    if (role === 'bot' && !isError) {
+        renderCoachFormattedBody(body, text);
+    } else {
+        body.textContent = text;
+    }
+    bubble.appendChild(body);
+
+    if (meta && meta.totalTokenCount != null) {
+        const metaRow = document.createElement('div');
+        metaRow.className = 'coach-message-meta';
+        metaRow.textContent = `Tokens: ${meta.totalTokenCount} (prompt ${meta.promptTokenCount} + resp. ${meta.candidatesTokenCount}) · ${meta.model}`;
+        bubble.appendChild(metaRow);
+    }
+
+    elements.coachMessages.appendChild(bubble);
+    elements.coachMessages.scrollTop = elements.coachMessages.scrollHeight;
+}
+
+function updateCoachTokenSummary() {
+    if (coachState.sessionTokens <= 0) {
+        elements.coachTokenSummary.textContent = 'Tokens: 0';
+        return;
+    }
+    elements.coachTokenSummary.textContent = `Ultima: ${coachState.lastTokens} | Sessao: ${coachState.sessionTokens} tokens`;
+}
+
+function setCoachBusy(busy) {
+    coachState.busy = busy;
+    elements.coachSendButton.disabled = busy;
+    elements.coachInput.disabled = busy;
+    elements.coachSuggestions.querySelectorAll('.coach-chip').forEach((chip) => {
+        chip.disabled = busy;
+    });
+}
+
+async function loadCoachStatus() {
+    if (coachState.statusLoaded) return;
+    try {
+        const status = await fetchJson('/api/v1/coach/status');
+        coachState.statusLoaded = true;
+        coachState.model = status.model || 'gemini-2.5-flash';
+        elements.coachModelBadge.textContent = status.configured
+            ? `${coachState.model} · sob demanda`
+            : `${coachState.model} · chave GEMINI_API_KEY pendente`;
+    } catch {
+        elements.coachModelBadge.textContent = 'Gemini · sob demanda';
+    }
+}
+
+function openCoachDrawer() {
+    coachState.open = true;
+    elements.coachBackdrop.hidden = false;
+    elements.coachDrawer.hidden = false;
+    elements.coachToggleButton.setAttribute('aria-expanded', 'true');
+    loadCoachStatus();
+    window.setTimeout(() => elements.coachInput.focus(), 0);
+}
+
+function closeCoachDrawer() {
+    coachState.open = false;
+    elements.coachBackdrop.hidden = true;
+    elements.coachDrawer.hidden = true;
+    elements.coachToggleButton.setAttribute('aria-expanded', 'false');
+}
+
+function clearCoachConversation() {
+    coachState.history = [];
+    elements.coachMessages.replaceChildren();
+    appendCoachMessage(
+        'Conversa limpa. O snapshot mais recente sera enviado na sua proxima pergunta.',
+        'bot'
+    );
+    elements.coachStatus.textContent = 'Pronto · sob demanda';
+}
+
+async function sendCoachMessage(rawMessage) {
+    const cleanMessage = rawMessage.trim();
+    if (!cleanMessage || coachState.busy) return;
+    if (!coachState.open) openCoachDrawer();
+
+    appendCoachMessage(cleanMessage, 'user');
+    elements.coachInput.value = '';
+    setCoachBusy(true);
+    elements.coachStatus.textContent = 'Analisando snapshot e consultando Gemini...';
+
+    const historyToSend = coachState.history.slice(-16);
+
+    try {
+        const response = await fetch('/api/v1/coach/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: cleanMessage,
+                history: historyToSend
+            })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(payload.message || 'Nao foi possivel consultar o Copiloto de Estudos.');
+        }
+
+        coachState.history.push({ role: 'user', text: cleanMessage });
+        coachState.history.push({ role: 'model', text: payload.reply });
+        if (coachState.history.length > 16) {
+            coachState.history = coachState.history.slice(-16);
+        }
+
+        coachState.lastTokens = Number(payload.totalTokenCount || 0);
+        coachState.sessionTokens += coachState.lastTokens;
+        coachState.model = payload.model || coachState.model;
+
+        appendCoachMessage(payload.reply, 'bot', payload);
+        updateCoachTokenSummary();
+        elements.coachStatus.textContent = `Respondido por ${coachState.model}`;
+    } catch (error) {
+        appendCoachMessage(error.message, 'bot', null, true);
+        elements.coachStatus.textContent = 'Falha ao consultar o Copiloto.';
+    } finally {
+        setCoachBusy(false);
+        elements.coachInput.focus();
+    }
+}
+
 initializeAnalyticsFilters();
 document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
 elements.reportPeriod.addEventListener('change', updateReportDateInput);
@@ -1280,6 +1459,32 @@ elements.assistantClear.addEventListener('click', () => {
     elements.assistantMessages.replaceChildren();
     appendAssistantMessage('Conversa limpa. O que voce quer saber?', 'bot');
     elements.assistantStatus.textContent = 'As respostas usam os dados salvos no Study Sync.';
+});
+elements.coachToggleButton.addEventListener('click', () => {
+    if (coachState.open) closeCoachDrawer();
+    else openCoachDrawer();
+});
+elements.coachCloseButton.addEventListener('click', closeCoachDrawer);
+elements.coachBackdrop.addEventListener('click', closeCoachDrawer);
+elements.coachClearButton.addEventListener('click', clearCoachConversation);
+elements.coachSuggestions.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-coach-prompt]');
+    if (chip) sendCoachMessage(chip.dataset.coachPrompt);
+});
+elements.coachForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    sendCoachMessage(elements.coachInput.value);
+});
+elements.coachInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendCoachMessage(elements.coachInput.value);
+    }
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && coachState.open) {
+        closeCoachDrawer();
+    }
 });
 elements.refreshButton.addEventListener('click', loadDashboard);
 elements.shutdownButton.addEventListener('click', shutdownApplication);
